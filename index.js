@@ -2,8 +2,6 @@
 import mongoose from 'mongoose';
 
 import authenticate from './middlewares/auth.js';
-import Student from './models/student.js';
-import StudentRouter from './routers/studentRouter.js';
 import userRouter from './routers/userRouter.js';
 import productRouter from './routers/productRouter.js';
 
@@ -36,8 +34,7 @@ app.use(express.json());
 //use to plug incoming requests with URL encoded format
 app.use(authenticate);
 
-//use to plug the studentRouter to the application and then use it to handle the requests on /students route
-app.use("/students", StudentRouter);
+//use to plug the userRouter to the application and then use it to handle the requests on /users route
 app.use("/users", userRouter);
 app.use("/products", productRouter);
 

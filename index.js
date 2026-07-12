@@ -1,5 +1,6 @@
  import express from 'express';
 import mongoose from 'mongoose';
+import dotenv from 'dotenv';
 
 import authenticate from './middlewares/auth.js';
 import userRouter from './routers/userRouter.js';
@@ -12,12 +13,8 @@ dns.setServers(['8.8.8.8', '8.8.4.4']);
 
 const app = express();
 
-//if we use name for after .net/ then it will create the database with that name if not it will create the default database with name "test"
-//ex:  "mongodb+srv://sadeep:sadeep12@cluster0.nctp9qp.mongodb.net/sadeep?appName=Cluster0";  // database name is "sadeep" and if we use the default one then it will create the database with name "test"
-
-const mongoDBURL = "mongodb+srv://sadeep:sadeep12@cluster0.nctp9qp.mongodb.net/?appName=Cluster0";
-
-
+dotenv.config();
+const mongoDBURL = process.env.MONGODB_URL;
 
 mongoose.connect(mongoDBURL)
     .then(() => {

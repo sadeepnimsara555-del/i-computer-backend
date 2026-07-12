@@ -1,6 +1,8 @@
 import User from '../models/user.js';
 import bcrypt from 'bcrypt';
 import jwd from 'jsonwebtoken';
+import dotenv from 'dotenv';
+dotenv.config();
 
 export async function createUser(req,res){
 
@@ -72,7 +74,7 @@ export async function loginUser(req,res){
                     isEmailVerified : user.isEmailVerified,
                     image : user.image
                 },
-                "secretkey99!!!!!" // Replace with your own secret key
+                process.env.JWT_SECRET // Replace with your own secret key
             )
 
             res.json({message : `User ${user.firstname} logged in successfully`, token : token});

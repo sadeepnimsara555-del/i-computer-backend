@@ -63,6 +63,11 @@ export async function loginUser(req,res){
             return;
         }else{
 
+            if(user.isBlocked){
+                res.status(403).json({message : "User account is blocked"});
+                return;
+            }
+
             //create the jwt token with the user details and send it to the client
             const token = jwd.sign(
                 {
@@ -77,11 +82,20 @@ export async function loginUser(req,res){
                 process.env.JWT_SECRET // Replace with your own secret key
             )
 
-            res.json({message : `User ${user.firstname} logged in successfully`, token : token});
+            res.json({
+                message : `User ${user.firstname} logged in successfully`,
+                token : token,
+                user : {
+                    email : user.email,
+                    firstname : user.firstname,
+                    lastname : user.lastname,
+                    isAdmin : user.isAdmin
+                }
+            });
             return;
         }
 
     }catch(err){
-        res.json({message: err.message});
+        res.status(500).json({message: err.message});
     }
 }

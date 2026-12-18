@@ -44,12 +44,7 @@ function createUserToken(user) {
         {
             id: user._id.toString(),
             email: user.email,
-            firstname: user.firstname,
-            lastname: user.lastname,
             isAdmin: user.isAdmin,
-            isBlocked: user.isBlocked,
-            isEmailVerified: user.isEmailVerified,
-            image: user.image,
         },
         process.env.JWT_SECRET
     );

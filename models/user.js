@@ -44,6 +44,30 @@ const userSchema = new mongoose.Schema(
             type: Date,
             required: false,
         },
+        pendingEmail : {
+            type: String,
+            required: false,
+        },
+        emailChangeOtpHash : {
+            type: String,
+            required: false,
+        },
+        emailChangeOtpExpiresAt : {
+            type: Date,
+            required: false,
+        },
+        passwordChangeOtpHash : {
+            type: String,
+            required: false,
+        },
+        passwordChangeOtpExpiresAt : {
+            type: Date,
+            required: false,
+        },
+        pendingPasswordHash : {
+            type: String,
+            required: false,
+        },
         image : {
             type: String,
             required: false,

@@ -1,5 +1,18 @@
 import express from "express";
-import {createUser, getUsers, loginUser, resendEmailOtp, verifyEmail} from "../controllers/userController.js";
+import {
+    createUser,
+    getUsers,
+    getProfile,
+    loginUser,
+    resendEmailOtp,
+    updateProfile,
+    requestEmailChange,
+    verifyEmailChange,
+    requestPasswordChange,
+    verifyPasswordChange,
+    verifyEmail,
+} from "../controllers/userController.js";
+import authenticate from "../middlewares/auth.js";
 
 const userRouter = express.Router();
 
@@ -7,6 +20,12 @@ userRouter.post("/", createUser);
 userRouter.post("/login", loginUser);
 userRouter.post("/verify-email", verifyEmail);
 userRouter.post("/resend-email-otp", resendEmailOtp);
+userRouter.get("/me", authenticate, getProfile);
+userRouter.put("/me", authenticate, updateProfile);
+userRouter.post("/me/request-email-change", authenticate, requestEmailChange);
+userRouter.post("/me/verify-email-change", authenticate, verifyEmailChange);
+userRouter.post("/me/request-password-change", authenticate, requestPasswordChange);
+userRouter.post("/me/verify-password-change", authenticate, verifyPasswordChange);
 userRouter.get("/", getUsers);
 
 

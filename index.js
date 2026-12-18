@@ -3,8 +3,7 @@ import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 
 import authenticate from './middlewares/auth.js';
-import userRouter from './routers/userRouter.js';
-import productRouter from './routers/productRouter.js';
+import apiRouter from './routers/apiRouter.js';
 
 
 import dns from 'dns';
@@ -39,17 +38,11 @@ mongoose.connect(mongoDBURL)
     });
 
 // use to plug incoming requests with JSON format
-app.use(express.json());
+app.use(express.json({limit: "5mb"}));
 
-//use to plug incoming requests with URL encoded format
 app.use(authenticate);
 
-//use to plug the userRouter to the application and then use it to handle the requests on /users route
-app.use("/users", userRouter);
-app.use("/products", productRouter);
-
-
-
+app.use("/api", apiRouter);
 
 //tell to run the application express on port 3000 and call the sucess function when the server is running
 app.listen(3000, ()=>{

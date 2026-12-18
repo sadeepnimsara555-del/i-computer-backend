@@ -21,6 +21,40 @@ function generateOtp() {
     return crypto.randomInt(100000, 1000000).toString();
 }
 
+async function findRequestUser(req) {
+    if (req.user?.id) return User.findById(req.user.id);
+    if (req.user?.email) return User.findOne({email: req.user.email});
+    return null;
+}
+
+function publicProfile(user) {
+    return {
+        id: user._id,
+        email: user.email,
+        firstname: user.firstname,
+        lastname: user.lastname,
+        telephone: user.telephone,
+        image: user.image && user.image !== "/default-profile.png" ? user.image : "",
+        isEmailVerified: user.isEmailVerified,
+    };
+}
+
+function createUserToken(user) {
+    return jwd.sign(
+        {
+            id: user._id.toString(),
+            email: user.email,
+            firstname: user.firstname,
+            lastname: user.lastname,
+            isAdmin: user.isAdmin,
+            isBlocked: user.isBlocked,
+            isEmailVerified: user.isEmailVerified,
+            image: user.image,
+        },
+        process.env.JWT_SECRET
+    );
+}
+
 export async function createUser(req,res){
 
     try{
@@ -167,6 +201,156 @@ export async function resendEmailOtp(req,res){
     }
 }
 
+export async function getProfile(req,res){
+    const user = await findRequestUser(req);
+    if (!user) {
+        res.status(404).json({message: "User not found"});
+        return;
+    }
+    res.json(publicProfile(user));
+}
+
+export async function updateProfile(req,res){
+    const user = await findRequestUser(req);
+    if (!user) {
+        res.status(404).json({message: "User not found"});
+        return;
+    }
+
+    const {firstname, lastname, telephone, image} = req.body;
+    if (firstname != null) user.firstname = firstname.trim();
+    if (lastname != null) user.lastname = lastname.trim();
+    if (telephone != null) user.telephone = telephone.trim();
+    if (image != null) user.image = image;
+    await user.save();
+
+    const token = createUserToken(user);
+    res.json({message: "Profile updated", user: publicProfile(user), token});
+}
+
+export async function requestEmailChange(req,res){
+    const user = await findRequestUser(req);
+    if (!user) {
+        res.status(404).json({message: "User not found"});
+        return;
+    }
+
+    const {email} = req.body;
+    if (!email) {
+        res.status(400).json({message: "New email is required"});
+        return;
+    }
+    if (email.toLowerCase() === user.email.toLowerCase()) {
+        res.status(400).json({message: "Enter a different email address"});
+        return;
+    }
+    if (await User.findOne({email})) {
+        res.status(409).json({message: "Email is already in use"});
+        return;
+    }
+
+    const otp = generateOtp();
+    user.pendingEmail = email;
+    user.emailChangeOtpHash = await bcrypt.hash(otp, 10);
+    user.emailChangeOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await user.save();
+    await smtpTransport.sendMail({
+        from: process.env.APP_EMAIL,
+        to: email,
+        subject: "Verify your new i-Computer email",
+        html: `<h2>Email change verification</h2><h1>${otp}</h1><p>This code expires in 10 minutes.</p>`,
+    });
+    res.json({message: `A 6-digit code was sent to ${email}.`});
+}
+
+export async function verifyEmailChange(req,res){
+    const user = await findRequestUser(req);
+    if (!user) {
+        res.status(404).json({message: "User not found"});
+        return;
+    }
+
+    const {otp} = req.body;
+    if (!/^\d{6}$/.test(otp || "") || !user.pendingEmail || !user.emailChangeOtpHash ||
+        !user.emailChangeOtpExpiresAt || user.emailChangeOtpExpiresAt.getTime() < Date.now()) {
+        res.status(400).json({message: "Valid OTP and pending email are required"});
+        return;
+    }
+    if (!await bcrypt.compare(otp, user.emailChangeOtpHash)) {
+        res.status(401).json({message: "Invalid OTP"});
+        return;
+    }
+    if (await User.findOne({email: user.pendingEmail})) {
+        res.status(409).json({message: "Email is already in use"});
+        return;
+    }
+
+    user.email = user.pendingEmail;
+    user.isEmailVerified = true;
+    user.pendingEmail = undefined;
+    user.emailChangeOtpHash = undefined;
+    user.emailChangeOtpExpiresAt = undefined;
+    await user.save();
+    const token = createUserToken(user);
+    res.json({message: "Email changed and verified", user: publicProfile(user), token});
+}
+
+export async function requestPasswordChange(req,res){
+    const user = await findRequestUser(req);
+    if (!user) {
+        res.status(404).json({message: "User not found"});
+        return;
+    }
+
+    const {currentPassword, newPassword} = req.body;
+    if (!currentPassword || !newPassword) {
+        res.status(400).json({message: "Current and new passwords are required"});
+        return;
+    }
+    if (!await bcrypt.compare(currentPassword, user.password)) {
+        res.status(401).json({message: "Current password is incorrect"});
+        return;
+    }
+    const otp = generateOtp();
+    user.pendingPasswordHash = await bcrypt.hash(newPassword, 10);
+    user.passwordChangeOtpHash = await bcrypt.hash(otp, 10);
+    user.passwordChangeOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await user.save();
+    await smtpTransport.sendMail({
+        from: process.env.APP_EMAIL,
+        to: user.email,
+        subject: "Confirm your i-Computer password change",
+        html: `<h2>Password change verification</h2><h1>${otp}</h1><p>This code expires in 10 minutes.</p>`,
+    });
+    res.json({message: `A 6-digit code was sent to ${user.email}.`});
+}
+
+export async function verifyPasswordChange(req,res){
+    const user = await findRequestUser(req);
+    if (!user) {
+        res.status(404).json({message: "User not found"});
+        return;
+    }
+
+    const {otp} = req.body;
+    if (!/^\d{6}$/.test(otp || "") || !user.pendingPasswordHash || !user.passwordChangeOtpHash ||
+        !user.passwordChangeOtpExpiresAt || user.passwordChangeOtpExpiresAt.getTime() < Date.now()) {
+        res.status(400).json({message: "Valid OTP and pending password are required"});
+        return;
+    }
+    if (!await bcrypt.compare(otp, user.passwordChangeOtpHash)) {
+        res.status(401).json({message: "Invalid OTP"});
+        return;
+    }
+
+    user.password = user.pendingPasswordHash;
+    user.pendingPasswordHash = undefined;
+    user.passwordChangeOtpHash = undefined;
+    user.passwordChangeOtpExpiresAt = undefined;
+    await user.save();
+    res.json({message: "Password changed successfully"});
+}
+
 export async function loginUser(req,res){
 
     try{
@@ -207,30 +391,12 @@ export async function loginUser(req,res){
                 return;
             }
 
-            //create the jwt token with the user details and send it to the client
-            const token = jwd.sign(
-                {
-                    email: user.email,
-                    firstname: user.firstname,
-                    lastname: user.lastname,
-                    isAdmin: user.isAdmin,
-                    isBlocked : user.isBlocked,
-                    isEmailVerified : user.isEmailVerified,
-                    image : user.image
-                },
-                process.env.JWT_SECRET // Replace with your own secret key
-            )
+            const token = createUserToken(user);
 
             res.json({
                 message : `User ${user.firstname} logged in successfully`,
                 token : token,
-                user : {
-                    email : user.email,
-                    firstname : user.firstname,
-                    lastname : user.lastname,
-                    isAdmin : user.isAdmin,
-                    isEmailVerified : user.isEmailVerified
-                }
+                user : publicProfile(user)
             });
             return;
         }

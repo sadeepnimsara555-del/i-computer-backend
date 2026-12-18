@@ -15,6 +15,10 @@ const userSchema = new mongoose.Schema(
             type: String,
             required: true,
         },
+        telephone : {
+            type: String,
+            required: true,
+        },
         password : {
             type: String,
             required: true,
@@ -31,6 +35,14 @@ const userSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
             required: true,
+        },
+        emailVerificationOtpHash : {
+            type: String,
+            required: false,
+        },
+        emailVerificationOtpExpiresAt : {
+            type: Date,
+            required: false,
         },
         image : {
             type: String,

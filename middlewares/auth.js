@@ -1,29 +1,36 @@
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import User from '../models/user.js';
 dotenv.config();
 
-export default function authenticate(req,res,next){
+export default async function authenticate(req,res,next){
     const header = req.header("Authorization");
 
         if (header == null){
             next();
         }else{
-            //remove the "Bearer " from the header and get the token
-            const token = header.replace("Bearer ","");
-            
-            jwt.verify( token, process.env.JWT_SECRET,
-                (err, decoded)=>{
-
-                    if(decoded==null){
-                        res.status(401).json({message : "Invalid token"});
-                        return;
-                    }else{
-                        //decoded user details to user
-                        req.user = decoded;
-                        next();
-                    }
+            const token = header.replace(/^Bearer\s+/i, "");
+            jwt.verify(token, process.env.JWT_SECRET, async (err, decoded) => {
+                if (err || decoded == null) {
+                    res.status(401).json({message: "Invalid token"});
+                    return;
                 }
-            )
+                try {
+                    const user = await User.findById(decoded.id);
+                    if (!user) {
+                        res.status(401).json({message: "Invalid token"});
+                        return;
+                    }
+                    req.user = {
+                        id: user._id.toString(),
+                        email: user.email,
+                        isAdmin: Boolean(user.isAdmin),
+                    };
+                    next();
+                } catch {
+                    res.status(401).json({message: "Invalid token"});
+                }
+            });
         }
     
 }

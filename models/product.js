@@ -12,8 +12,7 @@ const productSchema = new mongoose.Schema({
         },
         altNames:{
             type: [String],
-            default: [],
-            required: true
+            default: []
         },
         description:{
             type: String,
@@ -25,24 +24,39 @@ const productSchema = new mongoose.Schema({
         },
         labelPrice:{
             type: String,
-            required: true
+            default: ""
         },
         img:{
             type: [String],
-            required: true
+            required: true,
+            validate: {
+                validator: (images) => Array.isArray(images) && images.length > 0,
+                message: "At least one product image is required"
+            }
         },
         isAvailable:{
             type: Boolean,
-            required: true
+            default: true
         },
         catergory:{
             type: String,
-            required: true
+            default: "General"
         }, 
         stock:{
             type: Number,
-            required: true,
-            default: 0
+            default: 0,
+            min: 0
+        },
+        discountPercent:{
+            type: Number,
+            default: 0,
+            min: 0,
+            max: 100
+        },
+        discountedPrice:{
+            type: Number,
+            default: 0,
+            min: 0
         }
 })
 const Product = mongoose.model("product", productSchema);

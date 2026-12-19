@@ -54,7 +54,7 @@ function createUserToken(user) {
 export async function createUser(req,res){
 
     try{
-        const {email, firstname, lastname, telephone, password} = req.body;
+        const {email, firstname, lastname, telephone, password, image} = req.body;
 
         if (!email || !firstname || !lastname || !telephone || !password) {
             res.status(400).json({message: "Email, first name, last name, telephone and password are required"});
@@ -78,6 +78,7 @@ export async function createUser(req,res){
             telephone,
             password : PWhash,
             isEmailVerified : false,
+            image: image || "/default-profile.png",
         })
 
         const otp = generateOtp();

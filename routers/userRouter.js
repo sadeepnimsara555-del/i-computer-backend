@@ -11,6 +11,9 @@ import {
     requestPasswordChange,
     verifyPasswordChange,
     verifyEmail,
+    updateUser,
+    deleteUser,
+    setUserBlocked,
 } from "../controllers/userController.js";
 import authenticate from "../middlewares/auth.js";
 
@@ -26,7 +29,10 @@ userRouter.post("/me/request-email-change", authenticate, requestEmailChange);
 userRouter.post("/me/verify-email-change", authenticate, verifyEmailChange);
 userRouter.post("/me/request-password-change", authenticate, requestPasswordChange);
 userRouter.post("/me/verify-password-change", authenticate, verifyPasswordChange);
-userRouter.get("/", getUsers);
+userRouter.get("/", authenticate, getUsers);
+userRouter.put("/:id", authenticate, updateUser);
+userRouter.delete("/:id", authenticate, deleteUser);
+userRouter.patch("/:id/block", authenticate, setUserBlocked);
 
 
 export default userRouter;

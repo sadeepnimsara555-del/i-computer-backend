@@ -36,6 +36,7 @@ function publicProfile(user) {
         telephone: user.telephone,
         image: user.image && user.image !== "/default-profile.png" ? user.image : "",
         isEmailVerified: user.isEmailVerified,
+        isAdmin: user.isAdmin,
     };
 }
 
@@ -114,11 +115,126 @@ export async function createUser(req,res){
 }
 
 export async function getUsers(req,res){
+    if (!req.user) {
+        res.status(401).json({message: "Unauthorized"});
+        return;
+    }
+    if (!req.user.isAdmin) {
+        res.status(403).json({message: "Only admin can view users"});
+        return;
+    }
     try {
         const users = await User.find({}, {
             password: 0,
         }).sort({createdAt: -1});
         res.json(users);
+    } catch (err) {
+        res.status(500).json({message: err.message});
+    }
+}
+
+export async function updateUser(req,res){
+    if (!req.user) {
+        res.status(401).json({message: "Unauthorized"});
+        return;
+    }
+    if (!req.user.isAdmin) {
+        res.status(403).json({message: "Only admin can update users"});
+        return;
+    }
+
+    try {
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            res.status(404).json({message: "User not found"});
+            return;
+        }
+
+        const {firstname, lastname, email, telephone, isAdmin, isEmailVerified} = req.body;
+        if (email != null) {
+            const normalizedEmail = email.trim();
+            if (!normalizedEmail) {
+                res.status(400).json({message: "Email is required"});
+                return;
+            }
+            const existingUser = await User.findOne({email: normalizedEmail, _id: {$ne: user._id}});
+            if (existingUser) {
+                res.status(409).json({message: "Email is already in use"});
+                return;
+            }
+            user.email = normalizedEmail;
+        }
+        if (firstname != null) user.firstname = firstname.trim();
+        if (lastname != null) user.lastname = lastname.trim();
+        if (telephone != null) user.telephone = telephone.trim();
+        if (isAdmin != null && Boolean(isAdmin) !== Boolean(user.isAdmin) &&
+            String(req.user.id) === String(req.params.id)) {
+            res.status(400).json({message: "You cannot change your own role"});
+            return;
+        }
+        if (isAdmin != null) user.isAdmin = Boolean(isAdmin);
+        if (isEmailVerified != null) user.isEmailVerified = Boolean(isEmailVerified);
+
+        await user.save();
+        const safeUser = user.toObject();
+        delete safeUser.password;
+        res.json({message: "User updated successfully", user: safeUser});
+    } catch (err) {
+        res.status(500).json({message: err.message});
+    }
+}
+
+export async function deleteUser(req,res){
+    if (!req.user) {
+        res.status(401).json({message: "Unauthorized"});
+        return;
+    }
+    if (!req.user.isAdmin) {
+        res.status(403).json({message: "Only admin can delete users"});
+        return;
+    }
+    if (req.user.id === req.params.id) {
+        res.status(400).json({message: "You cannot delete your own account"});
+        return;
+    }
+
+    try {
+        const user = await User.findByIdAndDelete(req.params.id);
+        if (!user) {
+            res.status(404).json({message: "User not found"});
+            return;
+        }
+        res.json({message: "User deleted successfully"});
+    } catch (err) {
+        res.status(500).json({message: err.message});
+    }
+}
+
+export async function setUserBlocked(req,res){
+    if (!req.user) {
+        res.status(401).json({message: "Unauthorized"});
+        return;
+    }
+    if (!req.user.isAdmin) {
+        res.status(403).json({message: "Only admin can block users"});
+        return;
+    }
+    if (req.user.id === req.params.id) {
+        res.status(400).json({message: "You cannot block or unblock your own account"});
+        return;
+    }
+
+    try {
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            res.status(404).json({message: "User not found"});
+            return;
+        }
+        user.isBlocked = req.body.isBlocked === true;
+        await user.save();
+        const safeUser = user.toObject();
+        delete safeUser.password;
+        res.json({message: user.isBlocked ? "User blocked successfully" : "User unblocked successfully", user: safeUser});
     } catch (err) {
         res.status(500).json({message: err.message});
     }

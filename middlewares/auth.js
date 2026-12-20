@@ -25,7 +25,16 @@ export default async function authenticate(req,res,next){
                         id: user._id.toString(),
                         email: user.email,
                         isAdmin: Boolean(user.isAdmin),
+                        tokenVersion: user.tokenVersion || 0,
                     };
+                    if ((decoded.tokenVersion || 0) !== (user.tokenVersion || 0)) {
+                        res.status(401).json({message: "Invalid or revoked token"});
+                        return;
+                    }
+                    if (decoded.type === "refresh") {
+                        res.status(401).json({message: "Refresh token cannot be used as an access token"});
+                        return;
+                    }
                     next();
                 } catch {
                     res.status(401).json({message: "Invalid token"});

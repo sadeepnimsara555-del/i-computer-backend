@@ -40,15 +40,69 @@ function publicProfile(user) {
     };
 }
 
-function createUserToken(user) {
+function createAccessToken(user) {
     return jwd.sign(
         {
             id: user._id.toString(),
             email: user.email,
             isAdmin: user.isAdmin,
+            tokenVersion: user.tokenVersion || 0,
+            type: "access",
         },
-        process.env.JWT_SECRET
+        process.env.JWT_SECRET,
+        { expiresIn: "15m" }
     );
+}
+
+function createRefreshToken(user) {
+    return jwd.sign(
+        {
+            id: user._id.toString(),
+            tokenVersion: user.tokenVersion || 0,
+            type: "refresh",
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: "30d" }
+    );
+}
+
+export async function refreshSession(req, res) {
+    const refreshToken = req.body?.refreshToken;
+    if (!refreshToken) {
+        res.status(401).json({ message: "Refresh token is required" });
+        return;
+    }
+
+    try {
+        const payload = jwd.verify(refreshToken, process.env.JWT_SECRET);
+        if (payload.type !== "refresh") {
+            res.status(401).json({ message: "Invalid refresh token" });
+            return;
+        }
+        const user = await User.findById(payload.id);
+        if (!user || user.isBlocked || (payload.tokenVersion || 0) !== (user.tokenVersion || 0)) {
+            res.status(401).json({ message: "Session is no longer valid" });
+            return;
+        }
+        res.json({
+            token: createAccessToken(user),
+            refreshToken: createRefreshToken(user),
+            user: publicProfile(user),
+        });
+    } catch {
+        res.status(401).json({ message: "Refresh token expired or invalid" });
+    }
+}
+
+export async function logout(req, res) {
+    const user = await findRequestUser(req);
+    if (!user) {
+        res.status(404).json({ message: "User not found" });
+        return;
+    }
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    await user.save();
+    res.json({ message: "Logged out successfully" });
 }
 
 export async function createUser(req,res){
@@ -336,7 +390,7 @@ export async function updateProfile(req,res){
     if (image != null) user.image = image;
     await user.save();
 
-    const token = createUserToken(user);
+    const token = createAccessToken(user);
     res.json({message: "Profile updated", user: publicProfile(user), token});
 }
 
@@ -403,7 +457,7 @@ export async function verifyEmailChange(req,res){
     user.emailChangeOtpHash = undefined;
     user.emailChangeOtpExpiresAt = undefined;
     await user.save();
-    const token = createUserToken(user);
+    const token = createAccessToken(user);
     res.json({message: "Email changed and verified", user: publicProfile(user), token});
 }
 
@@ -503,11 +557,15 @@ export async function loginUser(req,res){
                 return;
             }
 
-            const token = createUserToken(user);
+            const token = createAccessToken(user);
+            const refreshToken = createRefreshToken(user);
 
             res.json({
                 message : `User ${user.firstname} logged in successfully`,
                 token : token,
+                refreshToken,
+                tokenExpiresIn : "15m",
+                refreshTokenExpiresIn : "30d",
                 user : publicProfile(user)
             });
             return;

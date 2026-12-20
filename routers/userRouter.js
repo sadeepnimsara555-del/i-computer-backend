@@ -14,6 +14,8 @@ import {
     updateUser,
     deleteUser,
     setUserBlocked,
+    refreshSession,
+    logout,
 } from "../controllers/userController.js";
 import authenticate from "../middlewares/auth.js";
 
@@ -21,6 +23,8 @@ const userRouter = express.Router();
 
 userRouter.post("/", createUser);
 userRouter.post("/login", loginUser);
+userRouter.post("/refresh", refreshSession);
+userRouter.post("/logout", authenticate, logout);
 userRouter.post("/verify-email", verifyEmail);
 userRouter.post("/resend-email-otp", resendEmailOtp);
 userRouter.get("/me", authenticate, getProfile);

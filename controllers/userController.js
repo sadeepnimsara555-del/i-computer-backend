@@ -10,7 +10,8 @@ dotenv.config();
 const smtpTransport = nodemailer.createTransport({
     host: process.env.SMTP_HOST || "smtp.gmail.com",
     port: Number(process.env.SMTP_PORT || 587),
-    secure: String(process.env.SMTP_SECURE || "").toLowerCase() === "true",
+    secure: Number(process.env.SMTP_PORT || 587) === 465 ||
+        String(process.env.SMTP_SECURE || "").toLowerCase() === "true",
     requireTLS: Number(process.env.SMTP_PORT || 587) !== 465,
     auth: {
         user: process.env.APP_EMAIL,

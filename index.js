@@ -23,6 +23,13 @@ app.use((req, res, next) => {
     next();
 });
 
+app.use((req, res, next) => {
+    res.on("finish", () => {
+        console.log(`${req.method} ${req.originalUrl} ${res.statusCode}`);
+    });
+    next();
+});
+
 mongoose.connect(mongoDBURL)
     .then(() => {
         console.log("MongoDB connected successfully");

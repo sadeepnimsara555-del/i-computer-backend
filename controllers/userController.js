@@ -173,6 +173,12 @@ export async function createUser(req,res){
                 `,
             });
         } catch (emailError) {
+            console.error("Signup SMTP failed", {
+                code: emailError.code,
+                command: emailError.command,
+                responseCode: emailError.responseCode,
+                message: emailError.message,
+            });
             await User.deleteOne({_id: newUser._id});
             throw emailError;
         }
@@ -186,7 +192,11 @@ export async function createUser(req,res){
 
 
     }catch(err){
-        res.status(500).json({message : err.message})
+        console.error("Create user failed", {
+            code: err.code,
+            message: err.message,
+        });
+        res.status(500).json({message : err.message || "Unable to create account"})
     }
 }
 

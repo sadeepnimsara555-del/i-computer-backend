@@ -41,6 +41,17 @@ export async function createOrder(req,res) {
         if (!Array.isArray(req.body.items) || req.body.items.length === 0) {
             return res.status(400).json({message: "Select at least one cart item"});
         }
+        const invalidItem = req.body.items.some((item) =>
+            !item?.productid ||
+            !String(item.name || "").trim() ||
+            !Number.isFinite(Number(item.price)) ||
+            Number(item.price) < 0 ||
+            !Number.isInteger(Number(item.quantity)) ||
+            Number(item.quantity) < 1
+        );
+        if (invalidItem) {
+            return res.status(400).json({message: "Each item requires a product, valid price and whole-number quantity of at least 1"});
+        }
         const user = await User.findById(req.user.id);
         if (!user) return res.status(404).json({message: "User not found"});
         const items = req.body.items.map((item) => ({
@@ -97,6 +108,16 @@ export async function updateOrder(req,res) {
             return res.status(400).json({message: "Order can only be edited before confirmation"});
         }
         if (Array.isArray(req.body.items)) {
+            if (req.body.items.length === 0) return res.status(400).json({message: "Select at least one cart item"});
+            const invalidItem = req.body.items.some((item) =>
+                !item?.productid ||
+                !String(item.name || "").trim() ||
+                !Number.isFinite(Number(item.price)) ||
+                Number(item.price) < 0 ||
+                !Number.isInteger(Number(item.quantity)) ||
+                Number(item.quantity) < 1
+            );
+            if (invalidItem) return res.status(400).json({message: "Each item requires a product, valid price and whole-number quantity of at least 1"});
             order.items = req.body.items.map((item) => ({
                 productid: item.productid,
                 name: item.name,

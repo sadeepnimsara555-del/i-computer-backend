@@ -28,6 +28,10 @@ export async function createFeedback(req, res) {
             res.status(400).json({ message: "Description is required" });
             return;
         }
+        if (description.length > 1000) {
+            res.status(400).json({ message: "Description must be 1000 characters or fewer" });
+            return;
+        }
 
         const feedback = await Feedback.create({
             user: req.user.id,
@@ -65,6 +69,10 @@ export async function updateFeedback(req, res) {
         }
         if (!description) {
             res.status(400).json({ message: "Description is required" });
+            return;
+        }
+        if (description.length > 1000) {
+            res.status(400).json({ message: "Description must be 1000 characters or fewer" });
             return;
         }
 

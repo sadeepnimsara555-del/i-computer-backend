@@ -1,6 +1,7 @@
  import express from 'express';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+import dns from 'dns';
 
 import authenticate from './middlewares/auth.js';
 import apiRouter from './routers/apiRouter.js';
@@ -8,6 +9,7 @@ import apiRouter from './routers/apiRouter.js';
 const app = express();
 
 dotenv.config();
+dns.setServers(['1.1.1.1', '8.8.8.8']);
 const mongoDBURL = process.env.MONGODB_URL;
 
 app.use((req, res, next) => {
@@ -30,14 +32,14 @@ app.use((req, res, next) => {
     next();
 });
 
-mongoose.connect(mongoDBURL)
-    .then(() => {
-        console.log("MongoDB connected successfully");
-    })
-    .catch((err) => {
-        console.log("MongoDB Error:");
-        console.log(err);
-    });
+try {
+    await mongoose.connect(mongoDBURL, { serverSelectionTimeoutMS: 15000 });
+    console.log("MongoDB connected successfully");
+} catch (err) {
+    console.error("MongoDB Error:");
+    console.error(err);
+    process.exit(1);
+}
 
 // use to plug incoming requests with JSON format
 app.use(express.json({limit: "5mb"}));

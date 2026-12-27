@@ -4,6 +4,7 @@ import jwd from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
+import { EMAIL_PATTERN, normalizeEmail, isValidTelephone, isStrongPassword } from '../utils/validation.js';
 dotenv.config();
 
 const smtpTransport = nodemailer.createTransport({
@@ -15,6 +16,9 @@ const smtpTransport = nodemailer.createTransport({
         user: process.env.APP_EMAIL,
         pass: process.env.APP_PASSWORD,
     },
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 20000,
 });
 
 function generateOtp() {
@@ -108,10 +112,27 @@ export async function logout(req, res) {
 export async function createUser(req,res){
 
     try{
-        const {email, firstname, lastname, telephone, password, image} = req.body;
+        const email = normalizeEmail(req.body.email);
+        const firstname = String(req.body.firstname || "").trim();
+        const lastname = String(req.body.lastname || "").trim();
+        const telephone = String(req.body.telephone || "").trim();
+        const password = req.body.password;
+        const {image} = req.body;
 
         if (!email || !firstname || !lastname || !telephone || !password) {
             res.status(400).json({message: "Email, first name, last name, telephone and password are required"});
+            return;
+        }
+        if (!EMAIL_PATTERN.test(email)) {
+            res.status(400).json({message: "A valid email address is required"});
+            return;
+        }
+        if (!isValidTelephone(telephone)) {
+            res.status(400).json({message: "Telephone must contain 7 to 15 digits"});
+            return;
+        }
+        if (!isStrongPassword(password)) {
+            res.status(400).json({message: "Password must be at least 8 characters and include uppercase, lowercase and a number"});
             return;
         }
 
@@ -207,9 +228,13 @@ export async function updateUser(req,res){
 
         const {firstname, lastname, email, telephone, isAdmin, isEmailVerified} = req.body;
         if (email != null) {
-            const normalizedEmail = email.trim();
+            const normalizedEmail = normalizeEmail(email);
             if (!normalizedEmail) {
                 res.status(400).json({message: "Email is required"});
+                return;
+            }
+            if (!EMAIL_PATTERN.test(normalizedEmail)) {
+                res.status(400).json({message: "A valid email address is required"});
                 return;
             }
             const existingUser = await User.findOne({email: normalizedEmail, _id: {$ne: user._id}});
@@ -219,9 +244,21 @@ export async function updateUser(req,res){
             }
             user.email = normalizedEmail;
         }
-        if (firstname != null) user.firstname = firstname.trim();
-        if (lastname != null) user.lastname = lastname.trim();
-        if (telephone != null) user.telephone = telephone.trim();
+        if (firstname != null) {
+            const value = String(firstname).trim();
+            if (!value) return res.status(400).json({message: "First name is required"});
+            user.firstname = value;
+        }
+        if (lastname != null) {
+            const value = String(lastname).trim();
+            if (!value) return res.status(400).json({message: "Last name is required"});
+            user.lastname = value;
+        }
+        if (telephone != null) {
+            const value = String(telephone).trim();
+            if (!isValidTelephone(value)) return res.status(400).json({message: "Telephone must contain 7 to 15 digits"});
+            user.telephone = value;
+        }
         if (isAdmin != null && Boolean(isAdmin) !== Boolean(user.isAdmin) &&
             String(req.user.id) === String(req.params.id)) {
             res.status(400).json({message: "You cannot change your own role"});
@@ -297,7 +334,8 @@ export async function setUserBlocked(req,res){
 
 export async function verifyEmail(req,res){
     try {
-        const {email, otp} = req.body;
+        const email = normalizeEmail(req.body.email);
+        const {otp} = req.body;
         if (!email || !/^\d{6}$/.test(otp || "")) {
             res.status(400).json({message: "Email and a 6-digit OTP are required"});
             return;
@@ -333,7 +371,7 @@ export async function verifyEmail(req,res){
 
 export async function resendEmailOtp(req,res){
     try {
-        const {email} = req.body;
+        const email = normalizeEmail(req.body.email);
         if (!email) {
             res.status(400).json({message: "Email is required"});
             return;
@@ -384,9 +422,21 @@ export async function updateProfile(req,res){
     }
 
     const {firstname, lastname, telephone, image} = req.body;
-    if (firstname != null) user.firstname = firstname.trim();
-    if (lastname != null) user.lastname = lastname.trim();
-    if (telephone != null) user.telephone = telephone.trim();
+    if (firstname != null) {
+        const value = String(firstname).trim();
+        if (!value) return res.status(400).json({message: "First name is required"});
+        user.firstname = value;
+    }
+    if (lastname != null) {
+        const value = String(lastname).trim();
+        if (!value) return res.status(400).json({message: "Last name is required"});
+        user.lastname = value;
+    }
+    if (telephone != null) {
+        const value = String(telephone).trim();
+        if (!isValidTelephone(value)) return res.status(400).json({message: "Telephone must contain 7 to 15 digits"});
+        user.telephone = value;
+    }
     if (image != null) user.image = image;
     await user.save();
 
@@ -401,9 +451,13 @@ export async function requestEmailChange(req,res){
         return;
     }
 
-    const {email} = req.body;
+    const email = normalizeEmail(req.body.email);
     if (!email) {
         res.status(400).json({message: "New email is required"});
+        return;
+    }
+    if (!EMAIL_PATTERN.test(email)) {
+        res.status(400).json({message: "A valid email address is required"});
         return;
     }
     if (email.toLowerCase() === user.email.toLowerCase()) {
@@ -473,6 +527,10 @@ export async function requestPasswordChange(req,res){
         res.status(400).json({message: "Current and new passwords are required"});
         return;
     }
+    if (!isStrongPassword(newPassword)) {
+        res.status(400).json({message: "New password must be at least 8 characters and include uppercase, lowercase and a number"});
+        return;
+    }
     if (!await bcrypt.compare(currentPassword, user.password)) {
         res.status(401).json({message: "Current password is incorrect"});
         return;
@@ -521,7 +579,7 @@ export async function loginUser(req,res){
 
     try{
 
-        const email = req.body.email;
+        const email = normalizeEmail(req.body.email);
         const password = req.body.password;
 
         if(email==null|| password==null){
@@ -529,6 +587,10 @@ export async function loginUser(req,res){
            // res.json({message: "Email and password are required"});
            // we must use status to identify the error so if  sucess 200 range , if user details not correct 400 rage ,if server side error 500 range
             res.status(400).json({message: "Email and password are required"});
+            return;
+        }
+        if (!EMAIL_PATTERN.test(email)) {
+            res.status(400).json({message: "A valid email address is required"});
             return;
         }
         const user = await User.findOne({email : email});

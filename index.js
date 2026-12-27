@@ -5,11 +5,6 @@ import dotenv from 'dotenv';
 import authenticate from './middlewares/auth.js';
 import apiRouter from './routers/apiRouter.js';
 
-
-import dns from 'dns';
-// Set the DNS servers to Google's public DNS servers due to error on dns server resolution
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
 const app = express();
 
 dotenv.config();
@@ -44,8 +39,7 @@ app.use(authenticate);
 
 app.use("/api", apiRouter);
 
-//tell to run the application express on port 3000 and call the sucess function when the server is running
-app.listen(3000, ()=>{
-    console.log(`Server is running successfully in 3000 port`);
-    }
-);
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+    console.log(`Server is running successfully on port ${port}`);
+});

@@ -25,6 +25,23 @@ export async function createProduct(req,res){
             res.status(400).json({message: "At least one product image is required"});
             return;
         }
+        const name = String(req.body.name || "").trim();
+        const description = String(req.body.description || "").trim();
+        const category = String(req.body.catergory || "").trim();
+        const price = Number(req.body.price);
+        const discountPercent = Number(req.body.discountPercent || 0);
+        if (!name || !description || !category) {
+            return res.status(400).json({message: "Name, description and category are required"});
+        }
+        if (!Number.isFinite(price) || price < 0) {
+            return res.status(400).json({message: "Price must be a non-negative number"});
+        }
+        if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+            return res.status(400).json({message: "Discount must be between 0 and 100"});
+        }
+        req.body.name = name;
+        req.body.description = description;
+        req.body.catergory = category;
         const products = await Product.find({productid: /^PO\d+$/i}, {productid: 1});
         const lastNumber = products.reduce((highest, product) => {
             const number = Number(product.productid.replace(/^PO/i, "")) || 0;
@@ -110,6 +127,27 @@ export async function updateProduct(req,res){
             if(req.body.productid!=null){
                 res.status(400).json({message : "Product id cannot be updated"});
                 return;
+            }
+            if (req.body.name != null && !String(req.body.name).trim()) {
+                return res.status(400).json({message: "Name is required"});
+            }
+            if (req.body.description != null && !String(req.body.description).trim()) {
+                return res.status(400).json({message: "Description is required"});
+            }
+            if (req.body.catergory != null && !String(req.body.catergory).trim()) {
+                return res.status(400).json({message: "Category is required"});
+            }
+            if (req.body.price != null && (!Number.isFinite(Number(req.body.price)) || Number(req.body.price) < 0)) {
+                return res.status(400).json({message: "Price must be a non-negative number"});
+            }
+            if (req.body.discountPercent != null) {
+                const discountPercent = Number(req.body.discountPercent);
+                if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+                    return res.status(400).json({message: "Discount must be between 0 and 100"});
+                }
+            }
+            if (req.body.img != null && (!Array.isArray(req.body.img) || req.body.img.length === 0)) {
+                return res.status(400).json({message: "At least one product image is required"});
             }
             const existing = await Product.findOne({productid: req.params.productid});
             if (!existing) {

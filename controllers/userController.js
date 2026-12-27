@@ -16,6 +16,9 @@ const smtpTransport = nodemailer.createTransport({
         user: process.env.APP_EMAIL,
         pass: process.env.APP_PASSWORD,
     },
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 20000,
 });
 
 function generateOtp() {

@@ -30,7 +30,9 @@ Start with:
 npm start
 ```
 
-The API listens on port `3000` and is mounted under `/api`.
+The API listens on Render's `PORT` environment variable (or port `3000` locally) and is mounted under `/api`.
+
+For Render, set `MONGODB_URL`, `JWT_SECRET`, `APP_EMAIL`, and `APP_PASSWORD` in the service environment variables. The frontend's `VITE_API_URL` must point to the deployed backend, for example `https://your-service.onrender.com/api`.
 
 ## Main routes
 

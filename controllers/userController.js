@@ -1,26 +1,11 @@
 import User from '../models/user.js';
 import bcrypt from 'bcrypt';
 import jwd from 'jsonwebtoken';
-import nodemailer from 'nodemailer';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
+import { sendAppEmail } from '../utils/email.js';
 import { EMAIL_PATTERN, normalizeEmail, isValidTelephone, isStrongPassword } from '../utils/validation.js';
 dotenv.config();
-
-const smtpTransport = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: Number(process.env.SMTP_PORT || 587) === 465 ||
-        String(process.env.SMTP_SECURE || "").toLowerCase() === "true",
-    requireTLS: Number(process.env.SMTP_PORT || 587) !== 465,
-    auth: {
-        user: process.env.APP_EMAIL,
-        pass: process.env.APP_PASSWORD,
-    },
-    connectionTimeout: 15000,
-    greetingTimeout: 15000,
-    socketTimeout: 20000,
-});
 
 function generateOtp() {
     return crypto.randomInt(100000, 1000000).toString();
@@ -162,8 +147,7 @@ export async function createUser(req,res){
         newUser.emailVerificationOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
         await newUser.save();
         try {
-            await smtpTransport.sendMail({
-                from: process.env.APP_EMAIL,
+            await sendAppEmail({
                 to: newUser.email,
                 subject: "Your i-Computer email verification code",
                 html: `
@@ -174,7 +158,7 @@ export async function createUser(req,res){
                 `,
             });
         } catch (emailError) {
-            console.error("Signup SMTP failed", {
+            console.error("Signup email failed", {
                 code: emailError.code,
                 command: emailError.command,
                 responseCode: emailError.responseCode,
@@ -403,8 +387,7 @@ export async function resendEmailOtp(req,res){
         user.emailVerificationOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
         await user.save();
 
-        await smtpTransport.sendMail({
-            from: process.env.APP_EMAIL,
+        await sendAppEmail({
             to: user.email,
             subject: "Your i-Computer email verification code",
             html: `<h2>Email verification</h2><h1>${otp}</h1><p>This code expires in 10 minutes.</p>`,
@@ -485,8 +468,7 @@ export async function requestEmailChange(req,res){
     user.emailChangeOtpHash = await bcrypt.hash(otp, 10);
     user.emailChangeOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
-    await smtpTransport.sendMail({
-        from: process.env.APP_EMAIL,
+    await sendAppEmail({
         to: email,
         subject: "Verify your new i-Computer email",
         html: `<h2>Email change verification</h2><h1>${otp}</h1><p>This code expires in 10 minutes.</p>`,
@@ -551,8 +533,7 @@ export async function requestPasswordChange(req,res){
     user.passwordChangeOtpHash = await bcrypt.hash(otp, 10);
     user.passwordChangeOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
-    await smtpTransport.sendMail({
-        from: process.env.APP_EMAIL,
+    await sendAppEmail({
         to: user.email,
         subject: "Confirm your i-Computer password change",
         html: `<h2>Password change verification</h2><h1>${otp}</h1><p>This code expires in 10 minutes.</p>`,

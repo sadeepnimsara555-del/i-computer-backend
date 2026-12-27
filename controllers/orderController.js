@@ -1,25 +1,16 @@
-import nodemailer from "nodemailer";
 import dotenv from "dotenv";
+import { sendAppEmail } from "../utils/email.js";
 import Order from "../models/order.js";
 import User from "../models/user.js";
 
 dotenv.config();
 
-const mailer = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 587,
-    secure: false,
-    requireTLS: true,
-    auth: {user: process.env.APP_EMAIL, pass: process.env.APP_PASSWORD},
-});
-
 async function sendStatusEmail(order) {
-    if (!process.env.APP_EMAIL || !process.env.APP_PASSWORD) return;
+    if (!process.env.RESEND_API_KEY && (!process.env.APP_EMAIL || !process.env.APP_PASSWORD)) return;
     const items = order.items.map((item) =>
         `${item.name} (${item.productid}) x ${item.quantity} - LKR ${Number(item.price * item.quantity).toLocaleString("en-US", {minimumFractionDigits: 2})}`
     ).join("\n");
-    await mailer.sendMail({
-        from: process.env.APP_EMAIL,
+    await sendAppEmail({
         to: order.customerEmail,
         subject: `Order ${order.orderid} - ${order.status}`,
         text: `Order ${order.orderid}\nStatus: ${order.status}\nTotal: LKR ${Number(order.total).toLocaleString("en-US", {minimumFractionDigits: 2})}\n\n${items}`,

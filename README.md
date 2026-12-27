@@ -24,6 +24,19 @@ APP_EMAIL=your-email@example.com
 APP_PASSWORD=your-email-app-password
 ```
 
+Gmail defaults to `smtp.gmail.com:587` with STARTTLS. To try Gmail SMTPS on port 465
+instead, set:
+
+```text
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+```
+
+If signup reports a connection timeout on one port, verify whether the hosting provider
+allows outbound SMTP to Gmail. An HTTP email provider or Render's network restrictions
+may require an API-based mail integration instead.
+
 Start with:
 
 ```powershell

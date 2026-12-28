@@ -6,7 +6,7 @@ import User from "../models/user.js";
 dotenv.config();
 
 async function sendStatusEmail(order) {
-    if (!process.env.RESEND_API_KEY && (!process.env.APP_EMAIL || !process.env.APP_PASSWORD)) return;
+    if (!process.env.APP_EMAIL || !process.env.APP_PASSWORD) return;
     const items = order.items.map((item) =>
         `${item.name} (${item.productid}) x ${item.quantity} - LKR ${Number(item.price * item.quantity).toLocaleString("en-US", {minimumFractionDigits: 2})}`
     ).join("\n");

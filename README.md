@@ -24,25 +24,14 @@ APP_EMAIL=your-email@example.com
 APP_PASSWORD=your-email-app-password
 ```
 
-For Render, use Resend's HTTP API because outbound SMTP may time out. Set these
-environment variables in Render (use a verified sender address/domain in Resend):
-
-```text
-RESEND_API_KEY=re_...
-EMAIL_FROM=Your Store <verified@your-domain.com>
-```
-
-The backend uses the HTTP API whenever `RESEND_API_KEY` is set. Local Gmail SMTP
-remains available as a fallback. Gmail defaults to `smtp.gmail.com:587` with STARTTLS.
-To try Gmail SMTPS on port 465 instead, set:
+Email is sent through SMTP with Nodemailer. Gmail defaults to `smtp.gmail.com:587`
+with STARTTLS. To try Gmail SMTPS on port 465 instead, set:
 
 ```text
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_SECURE=true
 ```
-
-If Gmail SMTP reports a connection timeout on Render, configure the Resend variables above.
 
 Start with:
 
@@ -52,7 +41,7 @@ npm start
 
 The API listens on Render's `PORT` environment variable (or port `3000` locally) and is mounted under `/api`.
 
-For Render, set `MONGODB_URL`, `JWT_SECRET`, `RESEND_API_KEY`, and `EMAIL_FROM` in the service environment variables. The frontend's `VITE_API_URL` must point to the deployed backend, for example `https://your-service.onrender.com/api`.
+For Render, set `MONGODB_URL`, `JWT_SECRET`, `APP_EMAIL`, and `APP_PASSWORD` in the service environment variables. The frontend's `VITE_API_URL` must point to the deployed backend, for example `https://your-service.onrender.com/api`.
 
 ## Main routes
 

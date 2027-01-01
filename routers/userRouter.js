@@ -4,6 +4,7 @@ import {
     getUsers,
     getProfile,
     loginUser,
+    loginWithGoogle,
     resendEmailOtp,
     updateProfile,
     requestEmailChange,
@@ -23,6 +24,7 @@ const userRouter = express.Router();
 
 userRouter.post("/", createUser);
 userRouter.post("/login", loginUser);
+userRouter.post("/google", loginWithGoogle);
 userRouter.post("/refresh", refreshSession);
 userRouter.post("/logout", authenticate, logout);
 userRouter.post("/verify-email", verifyEmail);

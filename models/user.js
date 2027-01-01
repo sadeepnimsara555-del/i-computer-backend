@@ -17,11 +17,12 @@ const userSchema = new mongoose.Schema(
         },
         telephone : {
             type: String,
-            required: true,
+            required: false,
+            default: "",
         },
         password : {
             type: String,
-            required: true,
+            required: false,
         },
         isAdmin : {
             type: Boolean,

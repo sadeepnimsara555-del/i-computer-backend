@@ -41,7 +41,7 @@ npm start
 
 The API listens on Render's `PORT` environment variable (or port `3000` locally) and is mounted under `/api`.
 
-For Render, set `MONGODB_URL`, `JWT_SECRET`, `APP_EMAIL`, and `APP_PASSWORD` in the service environment variables. The frontend's `VITE_API_URL` must point to the deployed backend, for example `https://your-service.onrender.com/api`.
+The Google OAuth web client ID is embedded in the frontend sign-in page and backend token verifier. Configure the app's authorized JavaScript origins in Google Cloud Console. For Render, set `MONGODB_URL`, `JWT_SECRET`, `APP_EMAIL`, and `APP_PASSWORD` in the service environment variables. The frontend's `VITE_API_URL` must point to the deployed backend, for example `https://your-service.onrender.com/api`.
 
 ## Main routes
 

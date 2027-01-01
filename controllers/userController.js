@@ -3,9 +3,12 @@ import bcrypt from 'bcrypt';
 import jwd from 'jsonwebtoken';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
+import { OAuth2Client } from 'google-auth-library';
 import { sendAppEmail } from '../utils/email.js';
 import { EMAIL_PATTERN, normalizeEmail, isValidTelephone, isStrongPassword } from '../utils/validation.js';
 dotenv.config();
+
+const GOOGLE_CLIENT_ID = "461212012381-7akjh2vhec7empidcdju828o0s0lsbpi.apps.googleusercontent.com";
 
 function generateOtp() {
     return crypto.randomInt(100000, 1000000).toString();
@@ -524,6 +527,10 @@ export async function requestPasswordChange(req,res){
         res.status(400).json({message: "New password must be at least 8 characters and include uppercase, lowercase and a number"});
         return;
     }
+    if (!user.password) {
+        res.status(400).json({message: "Google sign-in accounts cannot change their password here"});
+        return;
+    }
     if (!await bcrypt.compare(currentPassword, user.password)) {
         res.status(401).json({message: "Current password is incorrect"});
         return;
@@ -599,7 +606,7 @@ export async function loginUser(req,res){
             return;
         }
 
-        const isPWvalid = bcrypt.compareSync(password, user.password);
+        const isPWvalid = Boolean(user.password) && bcrypt.compareSync(password, user.password);
 
         if(!isPWvalid){
             res.status(401).json({message : "Invalid password"});
@@ -627,5 +634,69 @@ export async function loginUser(req,res){
 
     }catch(err){
         res.status(500).json({message: err.message});
+    }
+}
+
+export async function loginWithGoogle(req, res) {
+    const credential = req.body?.credential;
+
+    if (typeof credential !== "string" || !credential) {
+        res.status(400).json({ message: "Google credential is required" });
+        return;
+    }
+
+    let payload;
+    try {
+        const ticket = await new OAuth2Client(GOOGLE_CLIENT_ID).verifyIdToken({
+            idToken: credential,
+            audience: GOOGLE_CLIENT_ID,
+        });
+        payload = ticket.getPayload();
+    } catch {
+        res.status(401).json({ message: "Invalid Google credential" });
+        return;
+    }
+
+    if (!payload?.email || payload.email_verified !== true) {
+        res.status(401).json({ message: "Google account must have a verified email address" });
+        return;
+    }
+
+    try {
+        const email = normalizeEmail(payload.email);
+        let user = await User.findOne({ email });
+
+        if (user?.isBlocked) {
+            res.status(403).json({ message: "User account is blocked" });
+            return;
+        }
+
+        if (!user) {
+            const nameParts = String(payload.name || "Google User").trim().split(/\s+/);
+            user = new User({
+                email,
+                firstname: payload.given_name || nameParts[0] || "Google",
+                lastname: payload.family_name || nameParts.slice(1).join(" ") || "User",
+                telephone: "",
+                image: payload.picture || "/default-profile.png",
+                isEmailVerified: true,
+            });
+        } else if (!user.isEmailVerified) {
+            user.isEmailVerified = true;
+            user.emailVerificationOtpHash = undefined;
+            user.emailVerificationOtpExpiresAt = undefined;
+        }
+
+        await user.save();
+        res.json({
+            message: `User ${user.firstname} logged in successfully`,
+            token: createAccessToken(user),
+            refreshToken: createRefreshToken(user),
+            tokenExpiresIn: "15m",
+            refreshTokenExpiresIn: "30d",
+            user: publicProfile(user),
+        });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
 }
